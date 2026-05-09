@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Digital Clock</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;400;700;900&family=JetBrains+Mono:wght@300;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #0a0a0f;
+        --fg: #f0ece4;
+        --muted: #5a5662;
+        --accent: #e8a635;
+        --accent-dim: rgba(232, 166, 53, 0.15);
+        --card: rgba(255, 255, 255, 0.03);
+        --border: rgba(255, 255, 255, 0.06);
+        --glow: rgba(232, 166, 53, 0.35);
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        background: var(--bg);
+        color: var(--fg);
+        font-family: "Outfit", sans-serif;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        position: relative;
+      }
+
+      /* Atmospheric background */
+      .bg-layer {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+      }
+
+      .bg-gradient {
+        position: absolute;
+        inset: 0;
+        background:
+          radial-gradient(
+            ellipse 60% 50% at 50% 45%,
+            rgba(232, 166, 53, 0.06) 0%,
+            transparent 70%
+          ),
+          radial-gradient(
+            ellipse 80% 60% at 20% 80%,
+            rgba(180, 80, 40, 0.04) 0%,
+            transparent 60%
+          ),
+          radial-gradient(
+            ellipse 50% 40% at 85% 20%,
+            rgba(232, 166, 53, 0.03) 0%,
+            transparent 50%
+          );
+      }
+
+      .bg-noise {
+        position: absolute;
+        inset: 0;
+        opacity: 0.35;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+        background-size: 128px 128px;
+      }
+
+      /* Floating orbs */
+      .orb {
+        position: absolute;
+        border-radius: 50%;
+        filter: blur(80px);
+        opacity: 0.4;
+        animation: orbFloat 12s ease-in-out infinite alternate;
+      }
+      .orb-1 {
+        width: 300px;
+        height: 300px;
+        background: radial-gradient(
+          circle,
+          rgba(232, 166, 53, 0.18),
+          transparent 70%
+        );
+        top: 15%;
+        left: 10%;
+        animation-duration: 14s;
+      }
+      .orb-2 {
+        width: 200px;
+        height: 200px;
+        background: radial-gradient(
+          circle,
+          rgba(200, 100, 50, 0.12),
+          transparent 70%
+        );
+        bottom: 20%;
+        right: 15%;
+        animation-duration: 10s;
+        animation-delay: -4s;
+      }
+      .orb-3 {
+        width: 250px;
+        height: 250px;
+        background: radial-gradient(
+          circle,
+          rgba(232, 166, 53, 0.08),
+          transparent 70%
+        );
+        top: 60%;
+        left: 55%;
+        animation-duration: 16s;
+        animation-delay: -7s;
+      }
+
+      @keyframes orbFloat {
+        0% {
+          transform: translate(0, 0) scale(1);
+        }
+        33% {
+          transform: translate(30px, -20px) scale(1.1);
+        }
+        66% {
+          transform: translate(-20px, 15px) scale(0.95);
+        }
+        100% {
+          transform: translate(15px, -30px) scale(1.05);
+        }
+      }
+
+      /* Particle canvas */
+      #particles {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+      }
+
+      /* Main content */
+      .clock-container {
+        position: relative;
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0;
+      }
+
+      /* Greeting */
+      .greeting {
+        font-size: 1.1rem;
+        font-weight: 200;
+        letter-spacing: 0.3em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 1.5rem;
+        opacity: 0;
+        animation: fadeSlideIn 0.8s ease forwards 0.2s;
+      }
+
+      /* Time display */
+      .time-display {
+        display: flex;
+        align-items: baseline;
+        gap: 0;
+        position: relative;
+      }
+
+      .time-digit-group {
+        display: flex;
+        align-items: baseline;
+      }
+
+      .digit {
+        font-family: "JetBrains Mono", monospace;
+        font-weight: 700;
+        font-size: clamp(4rem, 12vw, 10rem);
+        line-height: 1;
+        color: var(--fg);
+        position: relative;
+        display: inline-block;
+        min-width: 0.65em;
+        text-align: center;
+        transition:
+          transform 0.15s ease,
+          opacity 0.15s ease;
+      }
+
+      .digit.flip {
+        animation: digitFlip 0.35s ease;
+      }
+
+      @keyframes digitFlip {
+        0% {
+          transform: translateY(0) scale(1);
+          opacity: 1;
+        }
+        30% {
+          transform: translateY(-12%) scale(1.02);
+          opacity: 0.4;
+        }
+        60% {
+          transform: translateY(4%) scale(0.98);
+          opacity: 0.9;
+        }
+        100% {
+          transform: translateY(0) scale(1);
+          opacity: 1;
+        }
+      }
+
+      .separator {
+        font-family: "JetBrains Mono", monospace;
+        font-weight: 300;
+        font-size: clamp(3rem, 10vw, 8rem);
+        color: var(--accent);
+        margin: 0 0.05em;
+        animation: blink 1s ease-in-out infinite;
+        position: relative;
+        top: -0.05em;
+      }
+
+      @keyframes blink {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.2;
+        }
+      }
+
+      .seconds {
+        font-family: "JetBrains Mono", monospace;
+        font-weight: 300;
+        font-size: clamp(1.5rem, 4vw, 3rem);
+        color: var(--accent);
+        margin-left: 0.5rem;
+        align-self: flex-end;
+        margin-bottom: 0.3em;
+        min-width: 1.6em;
+        text-align: left;
+        opacity: 0.8;
+      }
+
+      .ampm {
+        font-family: "Outfit", sans-serif;
+        font-weight: 400;
+        font-size: clamp(1rem, 2.5vw, 1.6rem);
+        color: var(--muted);
+        margin-left: 0.8rem;
+        align-self: flex-start;
+        margin-top: 0.6em;
+        letter-spacing: 0.1em;
+      }
+
+      /* Glow under time */
+      .time-glow {
+        position: absolute;
+        bottom: -20px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 60%;
+        height: 40px;
+        background: radial-gradient(ellipse, var(--glow), transparent 70%);
+        filter: blur(20px);
+        pointer-events: none;
+        opacity: 0.5;
+      }
+
+      /* Date row */
+      .date-row {
+        display: flex;
+        align-items: center;
+        gap: 1.2rem;
+        margin-top: 2rem;
+        opacity: 0;
+        animation: fadeSlideIn 0.8s ease forwards 0.5s;
+      }
+
+      .date-text {
+        font-size: 1.15rem;
+        font-weight: 400;
+        color: var(--muted);
+        letter-spacing: 0.05em;
+      }
+
+      .date-dot {
+        width: 4px;
+        height: 4px;
+        background: var(--accent);
+        border-radius: 50%;
+        opacity: 0.6;
+      }
+
+      .day-text {
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: var(--fg);
+        opacity: 0.6;
+        letter-spacing: 0.05em;
+      }
+
+      /* Day progress */
+      .progress-section {
+        margin-top: 3rem;
+        width: clamp(280px, 50vw, 500px);
+        opacity: 0;
+        animation: fadeSlideIn 0.8s ease forwards 0.8s;
+      }
+
+      .progress-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 0.6rem;
+      }
+
+      .progress-label {
+        font-size: 0.75rem;
+        font-weight: 400;
+        letter-spacing: 0.15em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .progress-percent {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: var(--accent);
+      }
+
+      .progress-track {
+        width: 100%;
+        height: 3px;
+        background: var(--border);
+        border-radius: 4px;
+        overflow: hidden;
+        position: relative;
+      }
+
+      .progress-fill {
+        height: 100%;
+        background: linear-gradient(90deg, var(--accent), #f0c060);
+        border-radius: 4px;
+        transition: width 1s linear;
+        position: relative;
+      }
+
+      .progress-fill::after {
+        content: "";
+        position: absolute;
+        right: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 6px;
+        height: 6px;
+        background: var(--accent);
+        border-radius: 50%;
+        box-shadow:
+          0 0 10px var(--glow),
+          0 0 20px var(--glow);
+      }
+
+      /* Timezone badge */
+      .tz-badge {
+        margin-top: 2rem;
+        padding: 0.4rem 1rem;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 100px;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 0.7rem;
+        font-weight: 500;
+        color: var(--muted);
+        letter-spacing: 0.1em;
+        opacity: 0;
+        animation: fadeSlideIn 0.8s ease forwards 1.1s;
+        backdrop-filter: blur(10px);
+      }
+
+      /* Animations */
+      @keyframes fadeSlideIn {
+        from {
+          opacity: 0;
+          transform: translateY(12px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      /* Reduced motion */
+      @media (prefers-reduced-motion: reduce) {
+        .orb,
+        .separator,
+        .digit.flip {
+          animation: none !important;
+        }
+        .progress-fill {
+          transition: none;
+        }
+        .greeting,
+        .date-row,
+        .progress-section,
+        .tz-badge {
+          animation: none !important;
+          opacity: 1 !important;
+        }
+      }
+
+      /* Responsive */
+      @media (max-width: 640px) {
+        .date-row {
+          flex-direction: column;
+          gap: 0.4rem;
+          align-items: center;
+        }
+        .date-dot {
+          display: none;
+        }
+        .progress-section {
+          width: 85vw;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Background layers -->
+    <div class="bg-layer">
+      <div class="bg-gradient"></div>
+      <div class="bg-noise"></div>
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+    </div>
+
+    <canvas id="particles"></canvas>
+
+    <!-- Clock -->
+    <main class="clock-container" role="timer" aria-label="Digital clock">
+      <p class="greeting" id="greeting"></p>
+
+      <div class="time-display">
+        <div class="time-digit-group">
+          <span class="digit" id="h0">0</span>
+          <span class="digit" id="h1">0</span>
+        </div>
+        <span class="separator">:</span>
+        <div class="time-digit-group">
+          <span class="digit" id="m0">0</span>
+          <span class="digit" id="m1">0</span>
+        </div>
+        <span class="seconds" id="sec">00</span>
+        <span class="ampm" id="ampm">AM</span>
+        <div class="time-glow"></div>
+      </div>
+
+      <div class="date-row">
+        <span class="day-text" id="day"></span>
+        <span class="date-dot"></span>
+        <span class="date-text" id="date"></span>
+      </div>
+
+      <div class="progress-section">
+        <div class="progress-header">
+          <span class="progress-label">Day progress</span>
+          <span class="progress-percent" id="progressPct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="tz-badge" id="tzBadge"></div>
+    </main>
+
+    <script>
+      // --- Particle system ---
+      const canvas = document.getElementById("particles");
+      const ctx = canvas.getContext("2d");
+      let particles = [];
+      const PARTICLE_COUNT = 50;
+
+      function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      resizeCanvas();
+      window.addEventListener("resize", resizeCanvas);
+
+      class Particle {
+        constructor() {
+          this.reset();
+        }
+        reset() {
+          this.x = Math.random() * canvas.width;
+          this.y = Math.random() * canvas.height;
+          this.size = Math.random() * 1.8 + 0.3;
+          this.speedX = (Math.random() - 0.5) * 0.3;
+          this.speedY = (Math.random() - 0.5) * 0.3;
+          this.opacity = Math.random() * 0.4 + 0.1;
+          this.pulse = Math.random() * Math.PI * 2;
+          this.pulseSpeed = Math.random() * 0.015 + 0.005;
+        }
+        update() {
+          this.x += this.speedX;
+          this.y += this.speedY;
+          this.pulse += this.pulseSpeed;
+          if (
+            this.x < -10 ||
+            this.x > canvas.width + 10 ||
+            this.y < -10 ||
+            this.y > canvas.height + 10
+          ) {
+            this.reset();
+          }
+        }
+        draw() {
+          const alpha = this.opacity * (0.6 + 0.4 * Math.sin(this.pulse));
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(232, 166, 53, ${alpha})`;
+          ctx.fill();
+        }
+      }
+
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        particles.push(new Particle());
+      }
+
+      function animateParticles() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach((p) => {
+          p.update();
+          p.draw();
+        });
+        requestAnimationFrame(animateParticles);
+      }
+      animateParticles();
+
+      // --- Clock logic ---
+      const digitEls = {
+        h0: document.getElementById("h0"),
+        h1: document.getElementById("h1"),
+        m0: document.getElementById("m0"),
+        m1: document.getElementById("m1"),
+      };
+      const secEl = document.getElementById("sec");
+      const ampmEl = document.getElementById("ampm");
+      const dayEl = document.getElementById("day");
+      const dateEl = document.getElementById("date");
+      const greetingEl = document.getElementById("greeting");
+      const progressPctEl = document.getElementById("progressPct");
+      const progressFillEl = document.getElementById("progressFill");
+      const tzBadgeEl = document.getElementById("tzBadge");
+
+      const dayNames = [
+        "Sunday",
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+      ];
+      const monthNames = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+      ];
+
+      // Timezone label
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const offset = new Date().getTimezoneOffset();
+      const offsetH = Math.floor(Math.abs(offset) / 60);
+      const offsetM = Math.abs(offset) % 60;
+      const offsetSign = offset <= 0 ? "+" : "-";
+      tzBadgeEl.textContent = `${tz}  UTC${offsetSign}${String(offsetH).padStart(2, "0")}:${String(offsetM).padStart(2, "0")}`;
+
+      let prevDigits = { h0: "", h1: "", m0: "", m1: "", sec: "" };
+
+      function getGreeting(hour) {
+        if (hour >= 5 && hour < 12) return "Good Morning";
+        if (hour >= 12 && hour < 17) return "Good Afternoon";
+        if (hour >= 17 && hour < 21) return "Good Evening";
+        return "Good Night";
+      }
+
+      function flipDigit(el, newVal, key) {
+        if (prevDigits[key] !== newVal) {
+          el.textContent = newVal;
+          el.classList.remove("flip");
+          // Trigger reflow to restart animation
+          void el.offsetWidth;
+          el.classList.add("flip");
+          prevDigits[key] = newVal;
+        }
+      }
+
+      function updateClock() {
+        const now = new Date();
+        let hours = now.getHours();
+        const minutes = now.getMinutes();
+        const seconds = now.getSeconds();
+        const ampm = hours >= 12 ? "PM" : "AM";
+
+        // 12-hour format
+        hours = hours % 12;
+        if (hours === 0) hours = 12;
+
+        const hStr = String(hours).padStart(2, "0");
+        const mStr = String(minutes).padStart(2, "0");
+        const sStr = String(seconds).padStart(2, "0");
+
+        flipDigit(digitEls.h0, hStr[0], "h0");
+        flipDigit(digitEls.h1, hStr[1], "h1");
+        flipDigit(digitEls.m0, mStr[0], "m0");
+        flipDigit(digitEls.m1, mStr[1], "m1");
+
+        if (prevDigits.sec !== sStr) {
+          secEl.textContent = sStr;
+          prevDigits.sec = sStr;
+        }
+
+        ampmEl.textContent = ampm;
+
+        // Date
+        const dayName = dayNames[now.getDay()];
+        const monthName = monthNames[now.getMonth()];
+        const date = now.getDate();
+        const year = now.getFullYear();
+        dayEl.textContent = dayName;
+        dateEl.textContent = `${monthName} ${date}, ${year}`;
+
+        // Greeting
+        greetingEl.textContent = getGreeting(now.getHours());
+
+        // Day progress
+        const totalSecondsInDay = 24 * 60 * 60;
+        const elapsedSeconds =
+          now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+        const pct = ((elapsedSeconds / totalSecondsInDay) * 100).toFixed(2);
+        progressPctEl.textContent = pct + "%";
+        progressFillEl.style.width = pct + "%";
+      }
+
+      updateClock();
+      setInterval(updateClock, 200);
+    </script>
+  </body>
+</html>
